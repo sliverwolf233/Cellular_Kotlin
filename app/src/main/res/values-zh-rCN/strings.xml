@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App / 导航 -->
+    <string name="app_name">射频信号检测仪</string>
+    <string name="title_dashboard">射频仪表盘</string>
+    <string name="live_badge">实时</string>
+
+    <!-- 分区标题 -->
+    <string name="section_overview">状态概览</string>
+    <string name="section_cellular">蜂窝物理层</string>
+    <string name="section_wifi">Wi-Fi 链路</string>
+    <string name="section_chart">实时趋势</string>
+
+    <!-- 指标名称 -->
+    <string name="metric_rsrp">RSRP（参考信号接收功率）</string>
+    <string name="metric_rsrq">RSRQ（参考信号接收质量）</string>
+    <string name="metric_sinr">SINR（信干噪比）</string>
+    <string name="metric_comm_standard">通信标准</string>
+    <string name="metric_wifi_rssi">Wi-Fi RSSI</string>
+    <string name="metric_signal_strength">信号强度</string>
+    <string name="metric_wifi_band">Wi-Fi 频段</string>
+    <string name="metric_pci">PCI（物理小区标识）</string>
+    <string name="metric_channel">信道号（EARFCN / ARFCN）</string>
+    <string name="metric_band">频段</string>
+    <string name="metric_ssid">SSID（网络名称）</string>
+    <string name="metric_bssid">BSSID（接入点地址）</string>
+    <string name="metric_frequency">频率</string>
+    <string name="metric_channel_width">信道带宽</string>
+    <string name="metric_link_speed">链路速率</string>
+    <string name="metric_wifi_standard">Wi-Fi 标准</string>
+
+    <!-- 信号质量评级 -->
+    <string name="quality_excellent">优秀</string>
+    <string name="quality_good">良好</string>
+    <string name="quality_fair">一般</string>
+    <string name="quality_poor">较差</string>
+
+    <!-- 状态提示 -->
+    <string name="value_unavailable">无数据</string>
+    <string name="cell_not_registered">未驻留小区</string>
+    <string name="wifi_disconnected">Wi-Fi 未连接</string>
+    <string name="wifi_ssid_hidden">已隐藏（需精确定位权限）</string>
+
+    <!-- 权限降级提示 -->
+    <string name="permission_banner_title">需要权限</string>
+    <string name="permission_banner_message">授予精确定位权限后才能读取蜂窝物理层参数（RSRP、PCI、频段）与 Wi-Fi SSID。当前以降级模式运行：仅上报基础 Wi-Fi 参数。</string>
+    <string name="permission_action_grant">授权</string>
+    <string name="permission_action_settings">去设置</string>
+
+    <!-- 折线图 -->
+    <string name="chart_empty_hint">正在采集样本…</string>
+    <string name="chart_window_fmt">窗口 · 最近 %1$d 分钟</string>
+    <string name="chart_time_now">现在</string>
+</resources>

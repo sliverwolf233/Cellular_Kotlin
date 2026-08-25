@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 纯 Compose 应用：XML 主题只负责启动瞬间的窗口外观，
+         进入 Compose 后由 CellularRfTheme（MD3 动态取色）接管。 -->
+    <style name="Theme.CellularRf" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      权限设计（Android 12+）：
+      * ACCESS_FINE_LOCATION   运行时权限。CellInfo（RSRP/PCI/EARFCN...）与 Wi-Fi SSID/BSSID 的
+                               解锁钥匙；拒绝时进入“降级模式”（仅 Wi-Fi RSSI/频率可见）。
+      * ACCESS_COARSE_LOCATION 运行时权限。与 FINE 一同请求，用户选择“大致位置”时
+                               FINE=false → UI 明确提示降级。
+      * READ_PHONE_STATE       运行时权限。运营商名称等订阅信息需要。
+      * ACCESS_WIFI_STATE      普通权限。Wi-Fi 框架访问。
+      * ACCESS_NETWORK_STATE   普通权限。ConnectivityManager 网络回调（Wi-Fi 数据的现代来源）。
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- 面向网络工程师的手机/平板工具，无 telephony 硬件也可安装（纯 Wi-Fi 调试） -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.CellularRf">
+
+        <!-- configChanges：旋转屏幕不重建 Activity，保证采集流不中断 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

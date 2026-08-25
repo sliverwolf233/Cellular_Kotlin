@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App / navigation -->
+    <string name="app_name">RF Signal Inspector</string>
+    <string name="title_dashboard">RF Dashboard</string>
+    <string name="live_badge">LIVE</string>
+
+    <!-- Section headers -->
+    <string name="section_overview">Overview</string>
+    <string name="section_cellular">Cellular physical layer</string>
+    <string name="section_wifi">Wi-Fi link</string>
+    <string name="section_chart">Real-time trend</string>
+
+    <!-- Metric names -->
+    <string name="metric_rsrp">RSRP</string>
+    <string name="metric_rsrq">RSRQ</string>
+    <string name="metric_sinr">SINR</string>
+    <string name="metric_comm_standard">Communication standard</string>
+    <string name="metric_wifi_rssi">Wi-Fi RSSI</string>
+    <string name="metric_signal_strength">Signal strength</string>
+    <string name="metric_wifi_band">Wi-Fi band</string>
+    <string name="metric_pci">PCI</string>
+    <string name="metric_channel">Channel number</string>
+    <string name="metric_band">Band</string>
+    <string name="metric_ssid">SSID</string>
+    <string name="metric_bssid">BSSID</string>
+    <string name="metric_frequency">Frequency</string>
+    <string name="metric_channel_width">Channel width</string>
+    <string name="metric_link_speed">Link speed</string>
+    <string name="metric_wifi_standard">Wi-Fi standard</string>
+
+    <!-- Signal quality ratings -->
+    <string name="quality_excellent">Excellent</string>
+    <string name="quality_good">Good</string>
+    <string name="quality_fair">Fair</string>
+    <string name="quality_poor">Poor</string>
+
+    <!-- States -->
+    <string name="value_unavailable">No data</string>
+    <string name="cell_not_registered">Not camped on any cell</string>
+    <string name="wifi_disconnected">Wi-Fi not connected</string>
+    <string name="wifi_ssid_hidden">Hidden — precise location required</string>
+
+    <!-- Permission degradation banner -->
+    <string name="permission_banner_title">Permissions required</string>
+    <string name="permission_banner_message">Precise location unlocks cell info (RSRP, PCI, band) and the Wi-Fi SSID. Without it the app runs in degraded mode: only basic Wi-Fi parameters are reported.</string>
+    <string name="permission_action_grant">Grant</string>
+    <string name="permission_action_settings">Settings</string>
+
+    <!-- Chart -->
+    <string name="chart_empty_hint">Collecting samples…</string>
+    <string name="chart_window_fmt">Window · last %1$d min</string>
+    <string name="chart_time_now">now</string>
+</resources>

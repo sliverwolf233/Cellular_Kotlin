@@ -68,6 +68,16 @@ data class SignalMetric(
     }
 }
 
+/** 单张 SIM 卡的渲染状态（徽章数据，statusRes 走 i18n） */
+@Immutable
+data class SimSlotState(
+    val slotIndex: Int,
+    val carrierName: String,
+    @StringRes val statusRes: Int,
+    /** 数据卡以主题色高亮 —— 语义角色由 UI 侧按 isData 选取 */
+    val isDataConnected: Boolean,
+)
+
 /** 蜂窝面板的完整渲染状态 */
 @Immutable
 data class CellularPanelState(
@@ -93,6 +103,8 @@ data class CellularPanelState(
      * rat 未知 → 空串（UI 显示"无数据"）。
      */
     val commStandard: String = "",
+    /** 双卡：每张卡的徽章状态（空列表 = 无订阅或权限降级） */
+    val simSlots: List<SimSlotState> = emptyList(),
 )
 
 /** Wi-Fi 面板的完整渲染状态 */
@@ -103,6 +115,8 @@ data class WifiPanelState(
     val bssid: String = "",
     /** SSID 被系统因权限屏蔽（UI 显示“已隐藏”提示而非空白） */
     val ssidMasked: Boolean = false,
+    /** STA+STA 并发链路数（>1 时 SSID 由 Mapper 追加 "×N" 标注） */
+    val concurrentLinks: Int = 1,
     val rssi: SignalMetric = SignalMetric.unavailable("dBm"),
     val frequency: String = "",
     /** 频段标签（"2.4 GHz"/"5 GHz"/"6 GHz"），由频率确定性推导 */

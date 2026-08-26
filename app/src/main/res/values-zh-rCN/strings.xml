@@ -16,6 +16,8 @@
     <string name="metric_rsrq">RSRQ（参考信号接收质量）</string>
     <string name="metric_sinr">SINR（信干噪比）</string>
     <string name="metric_comm_standard">通信标准</string>
+    <string name="sim_data_active">数据连接中</string>
+    <string name="sim_data_idle">待机</string>
     <string name="metric_wifi_rssi">Wi-Fi RSSI</string>
     <string name="metric_signal_strength">信号强度</string>
     <string name="metric_wifi_band">Wi-Fi 频段</string>

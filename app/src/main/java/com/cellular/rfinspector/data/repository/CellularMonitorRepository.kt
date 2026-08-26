@@ -11,11 +11,14 @@ import android.telephony.CellInfoNr
 import android.telephony.CellInfoWcdma
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
+import android.telephony.SubscriptionInfo
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.cellular.rfinspector.data.mapper.BandResolver
 import com.cellular.rfinspector.data.model.CellularRawData
 import com.cellular.rfinspector.data.model.RadioTechnology
+import com.cellular.rfinspector.data.model.SimSlotInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -156,11 +159,14 @@ class CellularMonitorRepository(private val context: Context) {
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
 
+        val simSlots = readSimSlots(telephony)
+
         val snapshots = cells.mapNotNull(::snapshotOf)
         val chosen = chooseCell(snapshots) ?: return CellularRawData(
             timestampMillis = System.currentTimeMillis(),
             isRegistered = false,
             operatorName = operator,
+            simSlots = simSlots,
         )
 
         // NSA 判定：物理层读自 LTE 锚点，但系统显示为 NR → 标记 NR_NSA
@@ -187,7 +193,40 @@ class CellularMonitorRepository(private val context: Context) {
                 RadioTechnology.GSM -> null   // GSM 频段标签由 ARFCN 直接推导，无数值 band
                 else -> BandResolver.lteBandOf(chosen.channel)
             },
+            simSlots = simSlots,
         )
+    }
+
+    /**
+     * 双卡订阅装配（lint 合规：activeSubscriptionInfoList 标注
+     * @RequiresPermission(READ_PHONE_STATE)，显式守卫后调用）：
+     *  * 每张活动卡 → slotIndex（1 基）+ 运营商名 + 数据连接态；
+     *  * 数据卡判定用 createForSubscriptionId(subId).dataState == DATA_CONNECTED
+     *    —— 比猜测"默认数据卡"更真实（双卡数据切换的瞬间态也能反映）；
+     *  * 未授权 / 无 SIM / 异常 → 空列表（UI 徽章区不渲染）。
+     */
+    private fun readSimSlots(telephony: TelephonyManager): List<SimSlotInfo> {
+        val phoneGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_PHONE_STATE,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!phoneGranted) return emptyList()
+
+        val sm = context.getSystemService(SubscriptionManager::class.java) ?: return emptyList()
+        val subs: List<SubscriptionInfo> =
+            runCatching { sm.activeSubscriptionInfoList }.getOrNull() ?: return emptyList()
+
+        return subs.sortedBy { it.simSlotIndex }.map { sub ->
+            val perSubTelephony = runCatching {
+                telephony.createForSubscriptionId(sub.subscriptionId)
+            }.getOrNull() ?: telephony
+            SimSlotInfo(
+                slotIndex = sub.simSlotIndex + 1,
+                carrierName = sub.carrierName?.toString()?.takeIf { it.isNotBlank() },
+                isDataConnected = runCatching {
+                    perSubTelephony.dataState == TelephonyManager.DATA_CONNECTED
+                }.getOrDefault(false),
+            )
+        }
     }
 
     /** 择优：驻留小区优先；同级按制式现代化（NR > LTE > WCDMA > GSM），再比强度 */

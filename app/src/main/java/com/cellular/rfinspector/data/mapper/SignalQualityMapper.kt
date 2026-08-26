@@ -10,6 +10,7 @@ import com.cellular.rfinspector.data.model.DashboardUiState
 import com.cellular.rfinspector.data.model.QualityLevel
 import com.cellular.rfinspector.data.model.RadioTechnology
 import com.cellular.rfinspector.data.model.SignalMetric
+import com.cellular.rfinspector.data.model.SimSlotState
 import com.cellular.rfinspector.data.model.WifiPanelState
 import com.cellular.rfinspector.data.model.WifiRawData
 
@@ -100,11 +101,24 @@ class SignalQualityMapper(
         channel = formatChannel(raw.rat, raw.channelNumber),
         band = formatBand(raw.rat, raw.channelNumber),
         commStandard = commStandardLabel(raw.rat, raw.band),
+        simSlots = raw.simSlots.map { slot ->
+            SimSlotState(
+                slotIndex = slot.slotIndex,
+                carrierName = slot.carrierName ?: "—",
+                statusRes = if (slot.isDataConnected) {
+                    R.string.sim_data_active
+                } else {
+                    R.string.sim_data_idle
+                },
+                isDataConnected = slot.isDataConnected,
+            )
+        },
     )
 
     fun toWifiPanel(raw: WifiRawData): WifiPanelState = WifiPanelState(
         isAvailable = raw.isAvailable,
-        ssid = raw.ssid.orEmpty(),
+        // 并发 >1 时以 "×N" 标注链路数（技术记号，不参与 i18n）
+        ssid = raw.ssid?.let { if (raw.concurrentLinks > 1) it + " ×" + raw.concurrentLinks else it }.orEmpty(),
         bssid = raw.bssid.orEmpty(),
         ssidMasked = raw.ssidMasked,
         rssi = wifiRssiMetric(raw.rssiDbm),
@@ -113,6 +127,7 @@ class SignalQualityMapper(
         channelWidth = raw.channelWidthMHz?.let { it.toString() + " MHz" }.orEmpty(),
         linkSpeed = raw.rxLinkSpeedMbps?.let { it.toString() + " Mbps" }.orEmpty(),
         wifiStandard = standardLabel(raw.wifiStandardCode, raw.frequencyMHz),
+        concurrentLinks = raw.concurrentLinks,
     )
 
     /** 顶层装配：原始包 + 权限状态 → DashboardUiState */

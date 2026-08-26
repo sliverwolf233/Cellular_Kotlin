@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
+import java.util.concurrent.ConcurrentHashMap
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.ScanResult
@@ -54,17 +55,41 @@ class WifiMonitorRepository(private val context: Context) {
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
 
+        // ---------- STA+STA 并发（双 Wi-Fi）正确性处理 ----------
+        // 关键修复：单回调会对每条 Wi-Fi network 各自回调 onCapabilitiesChanged，
+        // 直接 trySend 会导致双链路数据交替闪现（conflate 下互相覆盖）；
+        // onLost 也会误清主链路。改为按 Network 维护链路表：
+        //  * onCapabilitiesChanged 更新对应链路
+        //  * onLost 仅移除该链路（主链路不受影响）
+        //  * 每次变化后发射"最强链路"作为面板主数据，concurrentLinks 标注总数
+        val links = ConcurrentHashMap<Network, WifiRawData>()
+
+        fun emitStrongest() {
+            if (links.isEmpty()) {
+                trySend(WifiRawData(timestampMillis = System.currentTimeMillis()))
+                return
+            }
+            val strongest = links.values.maxByOrNull { it.rssiDbm ?: Int.MIN_VALUE }
+                ?.copy(
+                    timestampMillis = System.currentTimeMillis(),
+                    concurrentLinks = links.size,
+                ) ?: return
+            trySend(strongest)
+        }
+
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
                 val info = networkCapabilities.transportInfo as? WifiInfo ?: return
-                trySend(parse(info))
+                links[network] = parse(info)
+                emitStrongest()
             }
 
             override fun onLost(network: Network) {
-                trySend(WifiRawData(timestampMillis = System.currentTimeMillis()))
+                links.remove(network)
+                emitStrongest()
             }
         }
 

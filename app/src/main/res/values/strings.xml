@@ -16,6 +16,8 @@
     <string name="metric_rsrq">RSRQ</string>
     <string name="metric_sinr">SINR</string>
     <string name="metric_comm_standard">Communication standard</string>
+    <string name="sim_data_active">Data connected</string>
+    <string name="sim_data_idle">Standby</string>
     <string name="metric_wifi_rssi">Wi-Fi RSSI</string>
     <string name="metric_signal_strength">Signal strength</string>
     <string name="metric_wifi_band">Wi-Fi band</string>

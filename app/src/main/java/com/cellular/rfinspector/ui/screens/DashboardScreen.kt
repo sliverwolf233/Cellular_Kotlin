@@ -218,6 +218,40 @@ private fun DashboardContent(
                 )
             }
         }
+        item(key = "sim-slots") {
+            // 双卡徽章：每张卡一枚，数据卡以主题色高亮（状态文案走 i18n）
+            if (uiState.cellular.simSlots.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    uiState.cellular.simSlots.forEach { sim ->
+                        androidx.compose.material3.Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = if (sim.isDataConnected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                        ) {
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                Text(
+                                    text = "SIM " + sim.slotIndex +
+                                        (sim.carrierName.takeIf { it != "—" }?.let { " · " + it } ?: ""),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    text = stringResource(sim.statusRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (sim.isDataConnected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item(key = "cellular-info") {
             InfoCard(
                 listOf(

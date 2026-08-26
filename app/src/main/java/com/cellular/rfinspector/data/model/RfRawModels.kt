@@ -42,6 +42,8 @@ data class CellularRawData(
     val channelNumber: Int? = null,
     /** 由 BandResolver 从信道号推导的频段号 */
     val band: Int? = null,
+    /** 双卡：全部活动订阅的卡槽状态（无 READ_PHONE_STATE 时为空列表） */
+    val simSlots: List<SimSlotInfo> = emptyList(),
 ) {
     /**
      * “信号指纹”：剔除时间戳后的副本。
@@ -55,6 +57,18 @@ data class CellularRawData(
         val NONE = CellularRawData(timestampMillis = 0L)
     }
 }
+
+/**
+ * 单张 SIM 卡的订阅状态（双卡场景）。
+ * carrierName 为运营商名（系统返回，原样展示，不翻译）。
+ */
+data class SimSlotInfo(
+    /** 1 基卡槽号（simSlotIndex + 1，面向工程师的 1 基显示） */
+    val slotIndex: Int,
+    val carrierName: String?,
+    /** 该卡是否持有活跃数据连接（DATA_CONNECTED，双卡数据切换的实时判据） */
+    val isDataConnected: Boolean,
+)
 
 /**
  * Wi-Fi 链路原始快照（来自 ConnectivityManager 回调中的 WifiInfo）。
@@ -75,6 +89,8 @@ data class WifiRawData(
     val wifiStandardCode: Int? = null,
     /** 系统因缺少 ACCESS_FINE_LOCATION 而屏蔽 SSID/BSSID 时为 true（降级标志） */
     val ssidMasked: Boolean = false,
+    /** STA+STA 并发链路总数（双 Wi-Fi 设备上 >1；本快照代表其中最强链路） */
+    val concurrentLinks: Int = 1,
 ) {
     val stableKey: WifiRawData get() = copy(timestampMillis = 0L)
 

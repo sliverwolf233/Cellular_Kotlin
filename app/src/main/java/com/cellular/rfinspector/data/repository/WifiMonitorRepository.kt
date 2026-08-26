@@ -1,6 +1,8 @@
 package com.cellular.rfinspector.data.repository
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -9,6 +11,7 @@ import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import com.cellular.rfinspector.data.model.WifiRawData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -110,8 +113,15 @@ class WifiMonitorRepository(private val context: Context) {
     /** 在系统扫描缓存中定位当前关联 AP（BSSID 精确匹配，大小写归一） */
     private fun matchCurrentScanResult(bssid: String?): ScanResult? {
         if (bssid == null) return null
+        // scanResults 标注 @RequiresPermission(ACCESS_FINE_LOCATION) ——
+        // 显式守卫（lint MissingPermission 合规）：未授权时直接返回 null，
+        // 与 SSID 被屏蔽同属权限降级路径，由权限横幅统一解释。
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted) return null
         val wifiManager = context.getSystemService(WifiManager::class.java) ?: return null
-        // 无 FINE 权限或位置服务关闭时返回空列表 —— 属权限降级，由横幅提示
+        // 位置服务关闭时系统返回空列表 —— 同属权限降级
         val results = runCatching { wifiManager.scanResults }.getOrDefault(emptyList())
         // 注意：ScanResult 的 BSSID 是公有字段（大写 BSSID），不是 getter 方法
         // （对比 WifiInfo.getBssid() 是方法）—— 二者 API 形态不同

@@ -1,6 +1,8 @@
 package com.cellular.rfinspector.data.repository
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.telephony.CellIdentityNr
 import android.telephony.CellInfo
 import android.telephony.CellInfoGsm
@@ -10,6 +12,7 @@ import android.telephony.CellInfoWcdma
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 import com.cellular.rfinspector.data.mapper.BandResolver
 import com.cellular.rfinspector.data.model.CellularRawData
 import com.cellular.rfinspector.data.model.RadioTechnology
@@ -58,7 +61,14 @@ class CellularMonitorRepository(private val context: Context) {
             return@callbackFlow
         }
 
-        // 回调双通道：CellInfo（物理层）+ DisplayInfo（含 NSA 显示覆盖）
+        // 回调双通道：CellInfo（物理层）+ DisplayInfo（含 NSA 显示覆盖）。
+        //
+        // 权限模型（lint MissingPermission 合规 + 真实降级路径）：
+        //  * CellInfoListener   → ACCESS_FINE_LOCATION（运行时）
+        //  * DisplayInfoListener → READ_PHONE_STATE（运行时）
+        // 两个接口拆成独立 callback，各自以 checkSelfPermission 前置守卫注册：
+        // 未授权侧不注册、不调用 —— 无 SecurityException，同时构成数据降级
+        // （无 FINE 时物理层静默缺失，UI 由权限横幅解释）。
         var latestDisplay: TelephonyDisplayInfo? = null
         var latestCells: List<CellInfo> = emptyList()
 
@@ -66,15 +76,16 @@ class CellularMonitorRepository(private val context: Context) {
             trySend(parse(latestCells, latestDisplay, telephony))
         }
 
-        val callback = object : TelephonyCallback(),
-            TelephonyCallback.CellInfoListener,
-            TelephonyCallback.DisplayInfoListener {
-
+        val cellInfoCallback = object : TelephonyCallback(),
+            TelephonyCallback.CellInfoListener {
             override fun onCellInfoChanged(cellInfoList: MutableList<CellInfo>) {
                 latestCells = cellInfoList.toList()
                 emitNow()
             }
+        }
 
+        val displayInfoCallback = object : TelephonyCallback(),
+            TelephonyCallback.DisplayInfoListener {
             /** 覆盖网络类型：识别 EN-DC（LTE 锚点 + NR 辅节点）的 5G 显示 */
             override fun onDisplayInfoChanged(telephonyDisplayInfo: TelephonyDisplayInfo) {
                 latestDisplay = telephonyDisplayInfo
@@ -82,18 +93,36 @@ class CellularMonitorRepository(private val context: Context) {
             }
         }
 
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val phoneStateGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_PHONE_STATE,
+        ) == PackageManager.PERMISSION_GRANTED
+
         // Android 12+ 官方注册方式（API 31）：仅 (Executor, TelephonyCallback) 两参。
         // flags 参数属于已废弃的 PhoneStateListener 体系，此 API 不存在该参数。
-        telephony.registerTelephonyCallback(context.mainExecutor, callback)
+        if (fineGranted) {
+            telephony.registerTelephonyCallback(context.mainExecutor, cellInfoCallback)
+        }
+        if (phoneStateGranted) {
+            telephony.registerTelephonyCallback(context.mainExecutor, displayInfoCallback)
+        }
 
         // 回调仅在“变化”时触发 —— 注册后立刻手动播报一次当前快照，
         // 否则 UI 要等到下一次信号变化才有首帧。
-        latestCells = runCatching { telephony.allCellInfo }.getOrDefault(emptyList())
+        if (fineGranted) {
+            latestCells = runCatching { telephony.allCellInfo }.getOrDefault(emptyList())
+        }
         emitNow()
 
         awaitClose {
-            // awaitClose 保证协程取消时注销回调，杜绝泄漏（callbackFlow 的铁律）
-            runCatching { telephony.unregisterTelephonyCallback(callback) }
+            // awaitClose 保证协程取消时注销回调，杜绝泄漏（callbackFlow 的铁律）。
+            // 对未注册侧调用 unregister 是无害 no-op，runCatching 双保险。
+            runCatching {
+                telephony.unregisterTelephonyCallback(cellInfoCallback)
+                telephony.unregisterTelephonyCallback(displayInfoCallback)
+            }
         }
     }
         .conflate()
@@ -177,13 +206,16 @@ class CellularMonitorRepository(private val context: Context) {
             .first()
     }
 
+    @Suppress("DEPRECATION") // NR_NSA_MMWAVE 自 API 31 废弃，但存量基站/老固件仍会上报，需兼容识别
     private fun displayRat(info: TelephonyDisplayInfo?): RadioTechnology? {
         info ?: return null
         return when (info.networkType) {
             TelephonyManager.NETWORK_TYPE_NR -> RadioTechnology.NR
             TelephonyManager.NETWORK_TYPE_LTE -> when (info.overrideNetworkType) {
                 TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
-                TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE -> RadioTechnology.NR
+                TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE,
+                TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED,   // API 31+ 官方替代（NR 载波聚合）
+                -> RadioTechnology.NR
                 else -> RadioTechnology.LTE
             }
             TelephonyManager.NETWORK_TYPE_UMTS,

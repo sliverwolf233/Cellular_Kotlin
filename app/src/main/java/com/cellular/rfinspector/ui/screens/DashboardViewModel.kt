@@ -13,10 +13,12 @@ import com.cellular.rfinspector.data.repository.CellularMonitorRepository
 import com.cellular.rfinspector.data.repository.RfDashboardRepository
 import com.cellular.rfinspector.data.repository.WifiMonitorRepository
 import com.cellular.rfinspector.util.RuntimePermissions
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.stateIn
  *    自动注销监听器 —— 省电与响应速度的平衡点。
  *  * 阈值配置在此注入（DefaultThresholdConfig）—— 更换阈值零改动 Mapper/UI。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
     private val cellularRepository = CellularMonitorRepository(application)
@@ -45,8 +48,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     /** 权限快照：UI 请求回调 / 从系统设置返回时刷新 */
     private val permissions = MutableStateFlow(snapshotPermissions())
 
+    /**
+     * 权限变化 → flatMapLatest 重启采集管线：旧流经 awaitClose 注销系统回调，
+     * 新流按新权限重新注册 —— 用户运行中授权后物理层数据立即生效，无需重进应用。
+     * （Repository 侧的 checkSelfPermission 守卫决定各 callback 是否注册。）
+     */
     private val rawShared: StateFlow<DashboardRawBundle> =
-        dashboardRepository.rawBundleFlow()
+        permissions
+            .flatMapLatest { dashboardRepository.rawBundleFlow() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardRawBundle())
 
     /** 主 UI 状态：原始包 + 权限 → Mapper 一次性装配成不可变渲染状态 */

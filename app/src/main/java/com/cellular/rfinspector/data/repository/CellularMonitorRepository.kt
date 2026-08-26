@@ -149,6 +149,12 @@ class CellularMonitorRepository(private val context: Context) {
         val channel: Int?,
     )
 
+    /** 卡槽聚合：订阅信息 + 该卡的物理层小区快照（双卡分离的载体） */
+    private data class SlotData(
+        val info: SimSlotInfo,
+        val cells: List<CellSnapshot>,
+    )
+
     private fun parse(
         cells: List<CellInfo>,
         display: TelephonyDisplayInfo?,
@@ -159,15 +165,23 @@ class CellularMonitorRepository(private val context: Context) {
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
 
-        val simSlots = readSimSlots(telephony)
+        val slots = readSlotsWithCells(telephony)
 
-        val snapshots = cells.mapNotNull(::snapshotOf)
-        val chosen = chooseCell(snapshots) ?: return CellularRawData(
+        // 物理层择优池：per-subscription 小区（带卡槽归属）优先 —— 双卡下每个
+        // 小区都知道自己属于哪张卡；无 READ_PHONE_STATE 时退回默认 TM 的列表
+        // （归属未知，slotIndex = null）。两条路径互斥，避免同小区重复入池。
+        val taggedPool: List<Pair<Int?, CellSnapshot>> = if (slots.isNotEmpty()) {
+            slots.flatMap { sd -> sd.cells.map { sd.info.slotIndex to it } }
+        } else {
+            cells.mapNotNull { snapshotOf(it) }.map { null to it }
+        }
+        val best = chooseTagged(taggedPool) ?: return CellularRawData(
             timestampMillis = System.currentTimeMillis(),
             isRegistered = false,
             operatorName = operator,
-            simSlots = simSlots,
+            simSlots = slots.map { it.info },
         )
+        val chosen = best.second
 
         // NSA 判定：物理层读自 LTE 锚点，但系统显示为 NR → 标记 NR_NSA
         val rat = when {
@@ -193,19 +207,20 @@ class CellularMonitorRepository(private val context: Context) {
                 RadioTechnology.GSM -> null   // GSM 频段标签由 ARFCN 直接推导，无数值 band
                 else -> BandResolver.lteBandOf(chosen.channel)
             },
-            simSlots = simSlots,
+            simSlots = slots.map { it.info },
+            slotIndex = best.first,
         )
     }
 
     /**
-     * 双卡订阅装配（lint 合规：activeSubscriptionInfoList 标注
-     * @RequiresPermission(READ_PHONE_STATE)，显式守卫后调用）：
-     *  * 每张活动卡 → slotIndex（1 基）+ 运营商名 + 数据连接态；
-     *  * 数据卡判定用 createForSubscriptionId(subId).dataState == DATA_CONNECTED
-     *    —— 比猜测"默认数据卡"更真实（双卡数据切换的瞬间态也能反映）；
-     *  * 未授权 / 无 SIM / 异常 → 空列表（UI 徽章区不渲染）。
+     * 双卡订阅 + 按卡物理层装配（Cellular-Pro 逆向分析确认的同款路径）：
+     *  * READ_PHONE_STATE → activeSubscriptionInfoList（订阅清单，显式守卫）；
+     *  * ACCESS_FINE_LOCATION → 每张卡 createForSubscriptionId(subId).allCellInfo
+     *    —— per-subscription 小区列表，双卡物理层分离的唯一公开通道；
+     *  * 徽章强度 = 该卡最强小区（择优规则与全局一致）；
+     *  * 任一权限缺失 → 对应部分降级（订阅空 / cells 空），绝不越权调用。
      */
-    private fun readSimSlots(telephony: TelephonyManager): List<SimSlotInfo> {
+    private fun readSlotsWithCells(telephony: TelephonyManager): List<SlotData> {
         val phoneGranted = ContextCompat.checkSelfPermission(
             context, Manifest.permission.READ_PHONE_STATE,
         ) == PackageManager.PERMISSION_GRANTED
@@ -214,19 +229,53 @@ class CellularMonitorRepository(private val context: Context) {
         val sm = context.getSystemService(SubscriptionManager::class.java) ?: return emptyList()
         val subs: List<SubscriptionInfo> =
             runCatching { sm.activeSubscriptionInfoList }.getOrNull() ?: return emptyList()
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
 
         return subs.sortedBy { it.simSlotIndex }.map { sub ->
             val perSubTelephony = runCatching {
                 telephony.createForSubscriptionId(sub.subscriptionId)
             }.getOrNull() ?: telephony
-            SimSlotInfo(
-                slotIndex = sub.simSlotIndex + 1,
-                carrierName = sub.carrierName?.toString()?.takeIf { it.isNotBlank() },
-                isDataConnected = runCatching {
-                    perSubTelephony.dataState == TelephonyManager.DATA_CONNECTED
-                }.getOrDefault(false),
+            val cells = if (fineGranted) {
+                runCatching { perSubTelephony.allCellInfo }
+                    .getOrDefault(emptyList())
+                    .mapNotNull(::snapshotOf)
+            } else {
+                emptyList()   // 无 FINE：徽章仍显示运营商/数据态，物理层留空
+            }
+            val best = chooseCell(cells)
+            SlotData(
+                info = SimSlotInfo(
+                    slotIndex = sub.simSlotIndex + 1,
+                    carrierName = sub.carrierName?.toString()?.takeIf { it.isNotBlank() },
+                    isDataConnected = runCatching {
+                        perSubTelephony.dataState == TelephonyManager.DATA_CONNECTED
+                    }.getOrDefault(false),
+                    rat = best?.rat,
+                    rsrpDbm = best?.rsrp,
+                    dbm = best?.dbm,
+                    channelNumber = best?.channel,
+                ),
+                cells = cells,
             )
         }
+    }
+
+    /** 择优（带卡槽标签）：规则同 [chooseCell]，返回 <卡槽, 小区> 以保留归属 */
+    private fun chooseTagged(
+        pool: List<Pair<Int?, CellSnapshot>>,
+    ): Pair<Int?, CellSnapshot>? {
+        if (pool.isEmpty()) return null
+        val priority = mapOf(
+            RadioTechnology.NR to 0, RadioTechnology.LTE to 1,
+            RadioTechnology.WCDMA to 2, RadioTechnology.GSM to 3,
+        )
+        return pool.sortedWith(
+            compareByDescending<Pair<Int?, CellSnapshot>> { it.second.isRegistered }
+                .thenBy { priority[it.second.rat] ?: 9 }
+                .thenByDescending { it.second.dbm ?: Int.MIN_VALUE },
+        ).first()
     }
 
     /** 择优：驻留小区优先；同级按制式现代化（NR > LTE > WCDMA > GSM），再比强度 */

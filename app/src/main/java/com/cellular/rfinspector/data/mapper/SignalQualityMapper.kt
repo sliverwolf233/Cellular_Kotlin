@@ -111,9 +111,26 @@ class SignalQualityMapper(
                     R.string.sim_data_idle
                 },
                 isDataConnected = slot.isDataConnected,
+                signalInfo = slotSignalInfo(slot),
             )
         },
+        activeSlotIndex = raw.slotIndex,
     )
+
+    /** 徽章物理层摘要："LTE · B3 · -85 dBm" / "5G NR · n78 · -92 dBm"；无服务 → "" */
+    private fun slotSignalInfo(slot: com.cellular.rfinspector.data.model.SimSlotInfo): String {
+        val rat = slot.rat ?: return ""
+        val strength = slot.rsrpDbm ?: slot.dbm
+            ?: return rat.displayLabel   // 有制式无强度：至少报制式
+        val band = when (rat) {
+            RadioTechnology.NR, RadioTechnology.NR_NSA -> BandResolver.nrBandLabel(slot.channelNumber)
+            RadioTechnology.WCDMA -> BandResolver.wcdmaBandLabel(slot.channelNumber)
+            RadioTechnology.GSM -> BandResolver.gsmBandLabel(slot.channelNumber)
+            else -> BandResolver.lteBandLabel(slot.channelNumber)
+        }
+        val bandPart = if (band.isEmpty()) "" else " · " + band
+        return rat.displayLabel + bandPart + " · " + strength + " dBm"
+    }
 
     fun toWifiPanel(raw: WifiRawData): WifiPanelState = WifiPanelState(
         isAvailable = raw.isAvailable,

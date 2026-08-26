@@ -246,6 +246,14 @@ private fun DashboardContent(
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                 )
+                                // 该卡物理层摘要（Mapper 装配，如 "LTE · B3 · -85 dBm"）
+                                if (sim.signalInfo.isNotEmpty()) {
+                                    Text(
+                                        text = sim.signalInfo,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -257,6 +265,11 @@ private fun DashboardContent(
                 listOf(
                     // 连接态通信标准：制式（含 SA/NSA）+ 双工，如 "5G NR NSA · TDD"
                     InfoRow(R.string.metric_comm_standard, uiState.cellular.commStandard),
+                    // 当前展示小区所属卡槽（双卡定位：面板数据来自哪张卡）
+                    InfoRow(
+                        R.string.metric_active_slot,
+                        uiState.cellular.activeSlotIndex?.let { "SIM " + it } ?: "",
+                    ),
                     InfoRow(R.string.metric_pci, uiState.cellular.pci),
                     InfoRow(R.string.metric_channel, uiState.cellular.channel),
                     InfoRow(R.string.metric_band, uiState.cellular.band),

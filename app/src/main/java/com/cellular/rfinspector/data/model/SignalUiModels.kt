@@ -76,6 +76,8 @@ data class SimSlotState(
     @StringRes val statusRes: Int,
     /** 数据卡以主题色高亮 —— 语义角色由 UI 侧按 isData 选取 */
     val isDataConnected: Boolean,
+    /** 该卡物理层摘要（Mapper 装配）："LTE · B3 · -85 dBm"；无服务/降级时空串 */
+    val signalInfo: String = "",
 )
 
 /** 蜂窝面板的完整渲染状态 */
@@ -105,6 +107,8 @@ data class CellularPanelState(
     val commStandard: String = "",
     /** 双卡：每张卡的徽章状态（空列表 = 无订阅或权限降级） */
     val simSlots: List<SimSlotState> = emptyList(),
+    /** 当前展示小区所属卡槽（1 基；null = 未归属，如无 READ_PHONE_STATE 降级） */
+    val activeSlotIndex: Int? = null,
 )
 
 /** Wi-Fi 面板的完整渲染状态 */

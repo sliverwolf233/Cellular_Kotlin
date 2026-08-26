@@ -42,6 +42,8 @@ data class CellularRawData(
     val channelNumber: Int? = null,
     /** 由 BandResolver 从信道号推导的频段号 */
     val band: Int? = null,
+    /** 双卡：当前展示小区所属卡槽（1 基；null = 未归属，如无 READ_PHONE_STATE 降级） */
+    val slotIndex: Int? = null,
     /** 双卡：全部活动订阅的卡槽状态（无 READ_PHONE_STATE 时为空列表） */
     val simSlots: List<SimSlotInfo> = emptyList(),
 ) {
@@ -68,6 +70,14 @@ data class SimSlotInfo(
     val carrierName: String?,
     /** 该卡是否持有活跃数据连接（DATA_CONNECTED，双卡数据切换的实时判据） */
     val isDataConnected: Boolean,
+    /** 该卡最强小区的制式（无服务 / 无 FINE 权限时 null） */
+    val rat: RadioTechnology? = null,
+    /** 该卡最强小区的 RSRP（WCDMA/GSM 物理上无此概念，为 null） */
+    val rsrpDbm: Int? = null,
+    /** 该卡最强小区的通用 dbm（WCDMA 即 RSCP、GSM 即 RSSI） */
+    val dbm: Int? = null,
+    /** 该卡最强小区的信道号（EARFCN/NR-ARFCN/UARFCN/ARFCN） */
+    val channelNumber: Int? = null,
 )
 
 /**

@@ -24,6 +24,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -160,7 +161,7 @@ private fun LiveBadge(color: androidx.compose.ui.graphics.Color) {
         animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
         label = "live-pulse",
     )
-    androidx.compose.foundation.Surface(
+    Surface(
         shape = RoundedCornerShape(50),
         color = color.copy(alpha = 0.12f),
     ) {

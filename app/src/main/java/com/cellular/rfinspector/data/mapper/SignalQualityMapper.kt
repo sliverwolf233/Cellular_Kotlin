@@ -169,10 +169,13 @@ class SignalQualityMapper(
      */
     private fun commStandardLabel(rat: RadioTechnology, band: Int?): String {
         if (rat == RadioTechnology.UNKNOWN) return ""
+        // when 穷举：即使上方已提前 return，编译器不做枚举排除的流敏感分析，
+        // UNKNOWN 分支必须显式列出
         val duplex = when (rat) {
             RadioTechnology.NR, RadioTechnology.NR_NSA -> BandResolver.nrDuplexOf(band)
             RadioTechnology.LTE -> BandResolver.lteDuplexOf(band)
             RadioTechnology.WCDMA, RadioTechnology.GSM -> "FDD"
+            RadioTechnology.UNKNOWN -> null
         }
         return rat.displayLabel + (duplex?.let { " · " + it } ?: "")
     }

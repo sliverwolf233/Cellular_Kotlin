@@ -113,7 +113,9 @@ class WifiMonitorRepository(private val context: Context) {
         val wifiManager = context.getSystemService(WifiManager::class.java) ?: return null
         // 无 FINE 权限或位置服务关闭时返回空列表 —— 属权限降级，由横幅提示
         val results = runCatching { wifiManager.scanResults }.getOrDefault(emptyList())
-        return results.firstOrNull { it.bssid.equals(bssid, ignoreCase = true) }
+        // 注意：ScanResult 的 BSSID 是公有字段（大写 BSSID），不是 getter 方法
+        // （对比 WifiInfo.getBssid() 是方法）—— 二者 API 形态不同
+        return results.firstOrNull { it.BSSID.equals(bssid, ignoreCase = true) }
     }
 
     /** ScanResult 信道宽度常量（公开 API）→ MHz */

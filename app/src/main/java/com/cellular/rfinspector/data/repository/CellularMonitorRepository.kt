@@ -82,8 +82,9 @@ class CellularMonitorRepository(private val context: Context) {
             }
         }
 
-        // Android 12+ 官方注册方式；flags=0 即 CALLBACK_OPTION_NONE（预留位）
-        telephony.registerTelephonyCallback(context.mainExecutor, callback, 0)
+        // Android 12+ 官方注册方式（API 31）：仅 (Executor, TelephonyCallback) 两参。
+        // flags 参数属于已废弃的 PhoneStateListener 体系，此 API 不存在该参数。
+        telephony.registerTelephonyCallback(context.mainExecutor, callback)
 
         // 回调仅在“变化”时触发 —— 注册后立刻手动播报一次当前快照，
         // 否则 UI 要等到下一次信号变化才有首帧。
@@ -224,9 +225,14 @@ class CellularMonitorRepository(private val context: Context) {
                 rat = RadioTechnology.NR,
                 isRegistered = info.isRegistered,
                 dbm = s.dbm.v(-140..-44),
-                rsrp = s.ssRsrp.v(-140..-44),
-                rsrq = s.ssRsrq.v(-30..-3),
-                sinr = s.ssSinr.v(-23..40),
+                // SS-RSRP：CellSignalStrengthNr 的专用 getter（getSsRsrp 等）是
+                // @SystemApi，公开 SDK 不可见（CI 编译已证实）。公开路径为 dbm ——
+                // NR 制式下框架报告的 dbm 即 SS-RSRP 聚合值，数值等价。
+                rsrp = s.dbm.v(-140..-44),
+                // SS-RSRQ / SS-SINR：物理上存在，但公开 SDK 未暴露任何获取通道，
+                // 诚实降级为 null（显示"无数据"），绝不以别的量冒充。
+                rsrq = null,
+                sinr = null,
                 pci = id.pci.v(0..1007),
                 channel = id.nrarfcn.v(0..3_279_165),
             )
